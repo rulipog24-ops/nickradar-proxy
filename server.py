@@ -6,19 +6,20 @@ app = Flask(__name__)
 UA = {"User-Agent": "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36"}
 TIMEOUT = 10
 
+# (name, kind, url_fn, ok_if)  ok_if: для json — функция(j)->bool; для text — строка-маркер или список маркеров
 SOURCES = [
-    ("GitHub",    "json", lambda n: f"https://api.github.com/users/{n}",                       lambda j: bool(j.get("login"))),
-    ("GitLab",    "json", lambda n: f"https://gitlab.com/api/v4/users?username={n}",           lambda j: isinstance(j, list) and len(j) > 0),
-    ("Reddit",    "json", lambda n: f"https://www.reddit.com/user/{n}/about.json",             lambda j: bool(j.get("data"))),
-    ("Hacker News","json",lambda n: f"https://hacker-news.firebaseio.com/v0/user/{n}.json",    lambda j: bool(j)),
+    ("GitHub",    "json", lambda n: f"https://api.github.com/users/{n}",                        lambda j: bool(j.get("login"))),
+    ("GitLab",    "json", lambda n: f"https://gitlab.com/api/v4/users?username={n}",            lambda j: isinstance(j, list) and len(j) > 0),
+    ("Reddit",    "json", lambda n: f"https://www.reddit.com/user/{n}/about.json",              lambda j: bool(j.get("data"))),
+    ("Hacker News","json",lambda n: f"https://hacker-news.firebaseio.com/v0/user/{n}.json",     lambda j: bool(j)),
     ("Keybase",   "json", lambda n: f"https://keybase.io/_/api/1.0/user/lookup.json?username={n}", lambda j: j.get("status", {}).get("code") == 0),
-    ("Telegram",  "text", lambda n: f"https://t.me/{n}",                                       "tgme_page_title"),
-    ("VK",        "text", lambda n: f"https://vk.com/{n}",                                     None),
-    ("YouTube",   "text", lambda n: f"https://www.youtube.com/@{n}",                           None),
-    ("TikTok",    "text", lambda n: f"https://www.tiktok.com/@{n}",                            None),
-    ("Twitch",    "text", lambda n: f"https://www.twitch.tv/{n}",                              None),
-    ("SoundCloud","text", lambda n: f"https://soundcloud.com/{n}",                             None),
-    ("Pinterest", "text", lambda n: f"https://www.pinterest.com/{n}/",                         None),
+    ("Telegram",  "text", lambda n: f"https://t.me/{n}",                                        "tgme_page_title"),
+    ("VK",        "text", lambda n: f"https://vk.com/{n}",                                      ["profile", "wall", "page_name"]),
+    ("YouTube",   "text", lambda n: f"https://www.youtube.com/@{n}",                            ["channelId", "externalId"]),
+    ("TikTok",    "text", lambda n: f"https://www.tiktok.com/@{n}",                             ["\"uniqueId\"", "userInfo"]),
+    ("Twitch",    "text", lambda n: f"https://www.twitch.tv/{n}",                               ["isLive", "profile"]),
+    ("SoundCloud","text", lambda n: f"https://soundcloud.com/{n}",                              ["soundcloud://", "hydratable"]),
+    ("Pinterest", "text", lambda n: f"https://www.pinterest.com/{n}/",                          ["pinterestapp", "profile"]),
 ]
 
 def check(source, n):
@@ -33,9 +34,10 @@ def check(source, n):
             j = r.json()
             return "ok" if rule(j) else "no"
         else:
-            if rule is None:
-                return "ok"
-            return "ok" if rule in r.text else "no"
+            text = r.text
+            if isinstance(rule, list):
+                return "ok" if any(m in text for m in rule) else "no"
+            return "ok" if rule in text else "no"
     except Exception:
         return "no"
 
