@@ -3,10 +3,17 @@ import requests, os
 from urllib.parse import quote
 
 app = Flask(__name__)
+
+@app.after_request
+def add_cors(resp):
+    resp.headers['Access-Control-Allow-Origin'] = '*'
+    resp.headers['Access-Control-Allow-Methods'] = 'GET, OPTIONS'
+    resp.headers['Access-Control-Allow-Headers'] = '*'
+    return resp
+
 UA = {"User-Agent": "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36"}
 TIMEOUT = 10
 
-# (name, kind, url_fn, ok_if)  ok_if: для json — функция(j)->bool; для text — строка-маркер или список маркеров
 SOURCES = [
     ("GitHub",    "json", lambda n: f"https://api.github.com/users/{n}",                        lambda j: bool(j.get("login"))),
     ("GitLab",    "json", lambda n: f"https://gitlab.com/api/v4/users?username={n}",            lambda j: isinstance(j, list) and len(j) > 0),
